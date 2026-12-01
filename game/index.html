@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberwild — Survive the Long Night</title>
+<style>
+  html, body { margin:0; padding:0; background:#10131a; height:100%; overflow:hidden;
+    font-family:"Segoe UI", system-ui, sans-serif; color:#e8e4d8; }
+  #wrap { position:relative; width:960px; height:600px; margin:12px auto; }
+  canvas { display:block; background:#2e4a2a; border-radius:10px;
+    box-shadow:0 10px 40px rgba(0,0,0,.55); }
+  /* ---------- HUD ---------- */
+  #hud { position:absolute; left:14px; top:12px; pointer-events:none; }
+  .bar { width:210px; height:16px; background:rgba(0,0,0,.55); border:1px solid #000;
+    border-radius:8px; margin-bottom:6px; position:relative; overflow:hidden; }
+  .bar > div { height:100%; transition:width .25s; }
+  #hp-fill { background:linear-gradient(#e0564b,#b23227); width:100%; }
+  #food-fill { background:linear-gradient(#eda93c,#c77f1a); width:100%; }
+  .bar span { position:absolute; left:8px; top:0; font-size:11px; line-height:16px;
+    font-weight:700; letter-spacing:.4px; text-shadow:0 1px 2px #000; }
+  #clock { font-size:13px; font-weight:700; text-shadow:0 1px 3px #000; margin-top:2px; }
+  /* ---------- Inventory ---------- */
+  #inv { position:absolute; left:14px; bottom:12px; display:flex; gap:8px; pointer-events:none; }
+  .slot { background:rgba(12,14,20,.78); border:1px solid #4a4436; border-radius:8px;
+    padding:6px 10px; font-size:13px; font-weight:700; min-width:64px; text-align:center; }
+  .slot small { display:block; font-size:10px; font-weight:600; color:#b9b2a0; letter-spacing:.5px; }
+  #hint { position:absolute; right:14px; bottom:12px; max-width:300px; text-align:right;
+    font-size:12.5px; line-height:1.45; color:#f0ead6; text-shadow:0 1px 3px #000; pointer-events:none; }
+  #toast { position:absolute; left:50%; top:64px; transform:translateX(-50%); font-size:15px;
+    font-weight:700; color:#ffe9a8; text-shadow:0 2px 4px #000; opacity:0; transition:opacity .3s;
+    pointer-events:none; }
+  /* ---------- Screens ---------- */
+  .screen { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; background:rgba(8,10,16,.72); border-radius:10px; text-align:center;
+    padding:24px; box-sizing:border-box; }
+  .screen h1 { margin:0 0 6px; font-size:44px; letter-spacing:2px; color:#ffb84d;
+    text-shadow:0 3px 0 #7a3c00, 0 6px 18px rgba(0,0,0,.6); }
+  .screen h2 { margin:0 0 10px; font-size:32px; color:#e0564b; letter-spacing:1px; }
+  .screen p { margin:4px 0; font-size:15px; line-height:1.55; color:#ddd6c4; max-width:560px; }
+  .screen .keys { font-size:13.5px; color:#b9b2a0; }
+  .screen b.k { background:#262b38; border:1px solid #4a5064; border-bottom-width:3px;
+    border-radius:5px; padding:0 6px; color:#fff; font-size:12.5px; }
+  button { margin-top:16px; font-size:17px; font-weight:800; letter-spacing:.5px; cursor:pointer;
+    background:linear-gradient(#f0a83e,#d17f16); color:#241300; border:0; border-radius:9px;
+    padding:12px 34px; box-shadow:0 4px 0 #8a5205, 0 8px 20px rgba(0,0,0,.5); }
+  button:hover { filter:brightness(1.08); }
+  #over-screen { display:none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="960" height="600"></canvas>
+
+  <div id="hud">
+    <div class="bar"><div id="hp-fill"></div><span>♥ HEALTH</span></div>
+    <div class="bar"><div id="food-fill"></div><span>🍖 HUNGER</span></div>
+    <div id="clock">☀ Day 1 — Morning</div>
+  </div>
+
+  <div id="inv">
+    <div class="slot">🪵 <span id="inv-wood">0</span><small>WOOD</small></div>
+    <div class="slot">🪨 <span id="inv-stone">0</span><small>STONE</small></div>
+    <div class="slot">🫐 <span id="inv-berry">0</span><small>BERRIES</small></div>
+    <div class="slot">🥩 <span id="inv-meat">0</span><small>MEAT</small></div>
+  </div>
+
+  <div id="hint"></div>
+  <div id="toast"></div>
+
+  <div class="screen" id="start-screen">
+    <h1>EMBERWILD</h1>
+    <p><b>Survive the Long Night.</b> You are alone in a wild valley with nothing but an axe.
+      Gather wood, stone and berries by day. Build a campfire and walls before dark —
+      because when the sun falls, the grey wolves come down from the hills.</p>
+    <p class="keys">
+      <b class="k">W A S D</b> move &nbsp; <b class="k">Mouse</b> aim &nbsp;
+      <b class="k">Click / Space</b> swing axe<br>
+      <b class="k">E</b> eat berries &nbsp; <b class="k">R</b> eat meat &nbsp;
+      <b class="k">1</b> build campfire (4🪵 2🪨) &nbsp; <b class="k">2</b> build wall (3🪵)
+    </p>
+    <p class="keys">Stay near your fire at night: it heals you and holds the wolves back.
+      Kill a wolf for meat. Eat, or starve. How many days can you last?</p>
+    <button id="start-btn">▶ &nbsp;START SURVIVING</button>
+  </div>
+
+  <div class="screen" id="over-screen">
+    <h2>THE WILD CLAIMS YOU</h2>
+    <p id="over-stats"></p>
+    <button id="again-btn">↻ &nbsp;TRY AGAIN</button>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
